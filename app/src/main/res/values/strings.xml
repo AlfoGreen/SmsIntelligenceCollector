@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">جمع‌آوری اطلاعات پیامکی</string>
+    <string name="app_name_en">SMS Intelligence Collector</string>
+    <string name="app_description">ابزاری برای جمع‌آوری، شناسایی و طبقه‌بندی پیامک‌های سازمانی و تجاری</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_title">به برنامه خوش آمدید</string>
+    <string name="onboarding_subtitle">جمع‌آوری هوشمند پیامک‌های سازمانی</string>
+    <string name="onboarding_consent_title">رضایت کاربر</string>
+    <string name="onboarding_consent_message">این برنامه پیامک‌های دریافتی از فرستندگان سازمانی، تجاری و خدماتی را جمع‌آوری و تحلیل می‌کند.\n\nپیامک‌های شخصی ذخیره نمی‌شوند.\n\nاطلاعات به صورت پیش‌فرض روی دستگاه شما باقی می‌مانند.</string>
+    <string name="onboarding_privacy_title">حریم خصوصی</string>
+    <string name="onboarding_privacy_message">• پیامک‌های شخصی هرگز ذخیره نمی‌شوند\n• رمزهای یکبار مصرف ذخیره نمی‌شوند\n• اطلاعات بانکی حساس حذف می‌شوند\n• داده‌ها فقط با تأیید صریح شما همگام‌سازی می‌شوند\n• می‌توانید در هر زمان داده‌ها را حذف کنید</string>
+    <string name="consent_agree">موافقم و ادامه می‌دهم</string>
+    <string name="consent_decline">بستن برنامه</string>
+
+    <!-- Permissions -->
+    <string name="permission_sms_title">دسترسی به پیامک</string>
+    <string name="permission_sms_message">برای شناسایی فرستندگان سازمانی، برنامه نیاز به دسترسی خواندن پیامک‌های دریافتی دارد. پیامک‌های شخصی شما هرگز ذخیره نمی‌شوند.</string>
+    <string name="permission_grant">اعطای دسترسی</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">داشبورد</string>
+    <string name="nav_messages">پیام‌ها</string>
+    <string name="nav_senders">فرستندگان</string>
+    <string name="nav_categories">دسته‌بندی‌ها</string>
+    <string name="nav_unknown">ناشناخته‌ها</string>
+    <string name="nav_export">خروجی</string>
+    <string name="nav_settings">تنظیمات</string>
+
+    <!-- Dashboard -->
+    <string name="dashboard_title">داشبورد</string>
+    <string name="dashboard_total_messages">کل پیام‌ها</string>
+    <string name="dashboard_unique_senders">فرستندگان یکتا</string>
+    <string name="dashboard_organizational">سازمانی</string>
+    <string name="dashboard_advertising">تبلیغاتی</string>
+    <string name="dashboard_banking">بانکی</string>
+    <string name="dashboard_unknown_senders">فرستندگان ناشناس</string>
+    <string name="dashboard_collection_active">جمع‌آوری فعال است</string>
+    <string name="dashboard_collection_inactive">جمع‌آوری غیرفعال است</string>
+
+    <!-- Messages -->
+    <string name="messages_title">پیام‌ها</string>
+    <string name="messages_empty">پیامی یافت نشد</string>
+    <string name="messages_filter">فیلتر</string>
+    <string name="messages_search">جستجو...</string>
+    <string name="messages_details">جزئیات پیام</string>
+
+    <!-- Senders -->
+    <string name="senders_title">فرستندگان</string>
+    <string name="senders_empty">فرستنده‌ای یافت نشد</string>
+    <string name="senders_detail_title">جزئیات فرستنده</string>
+    <string name="senders_prefix">پیش‌شماره</string>
+    <string name="senders_type">نوع</string>
+    <string name="senders_count">تعداد پیام</string>
+    <string name="senders_first_seen">اولین مشاهده</string>
+    <string name="senders_last_seen">آخرین مشاهده</string>
+    <string name="senders_confidence">اطمینان</string>
+
+    <!-- Unknown Senders -->
+    <string name="unknown_title">فرستندگان ناشناخته</string>
+    <string name="unknown_classify">طبقه‌بندی</string>
+    <string name="unknown_classify_personal">شخصی</string>
+    <string name="unknown_classify_organizational">سازمانی</string>
+    <string name="unknown_classify_advertising">تبلیغاتی</string>
+    <string name="unknown_classify_service">خدماتی</string>
+
+    <!-- Categories -->
+    <string name="categories_title">دسته‌بندی‌ها</string>
+    <string name="categories_count">تعداد پیام</string>
+
+    <!-- Export -->
+    <string name="export_title">خروجی گرفتن</string>
+    <string name="export_format">فرمت خروجی</string>
+    <string name="export_scope">محدوده داده</string>
+    <string name="export_warning">هشدار: فایل خروجی شامل محتوای پیام‌ها خواهد بود. لطفاً آن را در محل امنی نگهداری کنید.</string>
+    <string name="export_start">شروع خروجی</string>
+    <string name="export_success">خروجی با موفقیت ذخیره شد</string>
+    <string name="export_failure">خطا در ایجاد خروجی</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_collection">جمع‌آوری پیامک</string>
+    <string name="settings_collection_desc">فعال یا غیرفعال کردن جمع‌آوری خودکار</string>
+    <string name="settings_personal_filter">فیلتر پیامک‌های شخصی</string>
+    <string name="settings_personal_filter_desc">پیامک‌های شخصی ذخیره نمی‌شوند</string>
+    <string name="settings_retention">مدت نگهداری</string>
+    <string name="settings_retention_desc">پیام‌ها پس از این مدت حذف می‌شوند</string>
+    <string name="settings_database_size">حجم پایگاه داده</string>
+    <string name="settings_sync">همگام‌سازی</string>
+    <string name="settings_sync_desc">تنظیمات همگام‌سازی با سرور مرکزی</string>
+    <string name="settings_delete_data">حذف تمام داده‌ها</string>
+    <string name="settings_delete_data_desc">تمام پیام‌های جمع‌آوری شده حذف می‌شوند</string>
+    <string name="settings_privacy">حریم خصوصی</string>
+    <string name="settings_version">نسخه برنامه</string>
+    <string name="settings_delete_confirm">آیا از حذف تمام داده‌ها اطمینان دارید؟ این عملیات قابل بازگشت نیست.</string>
+    <string name="settings_retention_days">%d روز</string>
+
+    <!-- Common -->
+    <string name="btn_cancel">انصراف</string>
+    <string name="btn_confirm">تأیید</string>
+    <string name="btn_save">ذخیره</string>
+    <string name="btn_delete">حذف</string>
+    <string name="btn_export">خروجی</string>
+    <string name="btn_search">جستجو</string>
+    <string name="loading">در حال بارگذاری...</string>
+    <string name="error_general">خطایی رخ داد</string>
+    <string name="no_data">داده‌ای موجود نیست</string>
+</resources>
