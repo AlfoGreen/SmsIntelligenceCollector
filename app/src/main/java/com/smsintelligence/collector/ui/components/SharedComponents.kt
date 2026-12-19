@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.smsintelligence.collector.ui.theme.*
+import com.smsintelligence.core.domain.model.EngagementSummary
 import com.smsintelligence.core.util.PersianUtils
 
 /**
@@ -111,6 +112,16 @@ fun CategoryBadge(category: String) {
         "مخابرات", "Telecom" -> ChartTeal
         "حمل و نقل", "Transport" -> InfoBlue
         "بیمه", "Insurance" -> WarningOrange
+        "خرید کالا", "خرید و فروشگاهی", "Shopping" -> ChartGreen
+        "فرهنگی", "Culture" -> ChartPurple
+        "هنری", "Art" -> ChartOrange
+        "ارتباطات دیجیتال", "Digital" -> ChartTeal
+        "مسکن و املاک", "RealEstate" -> InfoBlue
+        "خودرو", "Automotive" -> WarningOrange
+        "استخدام و کاریابی", "Jobs" -> ChartBlue
+        "ورزش", "Sports" -> SuccessGreen
+        "غذا و رستوران", "Food" -> ChartOrange
+        "مالی و سرمایه‌گذاری", "Finance" -> ChartGreen
         "نامشخص", "Unknown" -> TextHint
         else -> TextSecondary
     }
@@ -127,6 +138,54 @@ fun CategoryBadge(category: String) {
             fontWeight = FontWeight.Medium
         )
     }
+}
+
+/**
+ * Badge for the action-based / advertising dimension.
+ */
+@Composable
+fun EngagementBadge(type: String) {
+    val (background, foreground) = when (type) {
+        "ACTION_BASED" -> SuccessGreen to SuccessGreen
+        "ADVERTISING" -> WarningOrange to WarningOrange
+        "INFORMATIONAL" -> InfoBlue to InfoBlue
+        "MIXED" -> ChartPurple to ChartPurple
+        else -> TextSecondary to TextSecondary
+    }
+
+    Surface(
+        color = background.copy(alpha = 0.1f),
+        shape = MaterialTheme.shapes.small
+    ) {
+        Text(
+            text = PersianUtils.getEngagementTypePersianName(type),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = foreground,
+            fontWeight = FontWeight.Medium
+        )
+    }
+}
+
+/**
+ * Compact summary of how a sender's messages split between action-based,
+ * advertising and informational.
+ */
+fun engagementSummaryText(summary: EngagementSummary): String {
+    val parts = mutableListOf<String>()
+    if (summary.actionCount > 0) {
+        parts.add("کاربرمحور: ${PersianUtils.formatNumber(summary.actionCount)}")
+    }
+    if (summary.advertisingCount > 0) {
+        parts.add("تبلیغاتی: ${PersianUtils.formatNumber(summary.advertisingCount)}")
+    }
+    if (summary.informationalCount > 0) {
+        parts.add("اطلاع‌رسانی: ${PersianUtils.formatNumber(summary.informationalCount)}")
+    }
+    if (summary.unknownCount > 0) {
+        parts.add("نامشخص: ${PersianUtils.formatNumber(summary.unknownCount)}")
+    }
+    return parts.joinToString(" · ")
 }
 
 /**

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">جمع‌آوری اطلاعات پیامکی</string>
-    <string name="app_name_en">SMS Intelligence Collector</string>
+    <string name="app_name">کاوش پیامک</string>
+    <string name="app_name_en">Payam Kavosh</string>
     <string name="app_description">ابزاری برای جمع‌آوری، شناسایی و طبقه‌بندی پیامک‌های سازمانی و تجاری</string>
 
     <!-- Onboarding -->

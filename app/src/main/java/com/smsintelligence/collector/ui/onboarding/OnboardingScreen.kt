@@ -23,7 +23,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 @Composable
 fun OnboardingScreen(
     onComplete: () -> Unit,
-    onRequestPermission: () -> Unit
+    onRequestPermission: () -> Unit,
+    onConsent: () -> Unit
 ) {
     val context = LocalContext.current
     var currentPage by remember { mutableIntStateOf(0) }
@@ -48,7 +49,8 @@ fun OnboardingScreen(
                 onNext = { currentPage = 1 }
             )
             1 -> ConsentPage(
-                onNext = { currentPage = 2 }
+                onNext = { currentPage = 2 },
+                onConsent = onConsent
             )
             2 -> PermissionPage(
                 onRequestPermission = onRequestPermission,
@@ -135,7 +137,7 @@ private fun FeatureItem(icon: androidx.compose.ui.graphics.vector.ImageVector, t
 }
 
 @Composable
-private fun ConsentPage(onNext: () -> Unit) {
+private fun ConsentPage(onNext: () -> Unit, onConsent: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -196,7 +198,10 @@ private fun ConsentPage(onNext: () -> Unit) {
         Spacer(modifier = Modifier.weight(1f))
 
         Button(
-            onClick = onNext,
+            onClick = {
+                onConsent()
+                onNext()
+            },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("موافقم و ادامه می‌دهم")

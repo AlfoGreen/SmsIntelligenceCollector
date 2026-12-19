@@ -1,6 +1,7 @@
 package com.smsintelligence.collector.ui.senders
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,21 +28,44 @@ import com.smsintelligence.core.database.entity.SmsMessage
 import com.smsintelligence.core.database.entity.SmsSender
 import com.smsintelligence.core.database.entity.ExtractedUrl
 import com.smsintelligence.core.database.entity.SenderOrganizationMapping
+import com.smsintelligence.core.domain.model.EngagementSummary
+import com.smsintelligence.core.domain.model.EngagementType
+import com.smsintelligence.core.domain.model.summarizeBySender
 import com.smsintelligence.core.util.PersianUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import javax.inject.Inject
 
+data class SenderWithBehavior(
+    val sender: SmsSender,
+    val engagement: EngagementSummary,
+    val behavior: String
+)
+
 @HiltViewModel
 class SendersViewModel @Inject constructor(
-    private val smsSenderDao: SmsSenderDao
+    private val smsSenderDao: SmsSenderDao,
+    private val smsMessageDao: SmsMessageDao
 ) : androidx.lifecycle.ViewModel() {
 
-    val senders = smsSenderDao.getAllSenders()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val organizationalSenders = smsSenderDao.getOrganizationalSenders()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val senders: StateFlow<List<SenderWithBehavior>> = combine(
+        smsSenderDao.getAllSenders(),
+        smsMessageDao.getEngagementCountsBySender()
+    ) { allSenders, engagementCounts ->
+        val summaries = summarizeBySender(engagementCounts)
+        allSenders.map { sender ->
+            val summary = summaries[sender.id] ?: EngagementSummary()
+            SenderWithBehavior(
+                sender = sender,
+                engagement = summary,
+                behavior = summary.behaviorType
+            )
+        }
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5000),
+        emptyList()
+    )
 }
 
 @Composable
@@ -51,9 +75,10 @@ fun SendersScreen(
 ) {
     val senders by viewModel.senders.collectAsStateWithLifecycle(emptyList())
     var showAll by remember { mutableStateOf(true) }
+    var behaviorFilter by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Toggle
+        // Scope toggle
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -72,9 +97,39 @@ fun SendersScreen(
             )
         }
 
-        val displaySenders = if (showAll) senders else senders.filter {
-            it.senderType != "PERSONAL" && it.senderType != "UNKNOWN"
+        // Action-based / advertising filter
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = behaviorFilter == null,
+                onClick = { behaviorFilter = null },
+                label = { Text("همه رفتارها") }
+            )
+            listOf(
+                EngagementType.ACTION_BASED,
+                EngagementType.ADVERTISING,
+                EngagementType.INFORMATIONAL,
+                EngagementType.MIXED,
+                EngagementType.UNKNOWN
+            ).forEach { type ->
+                FilterChip(
+                    selected = behaviorFilter == type,
+                    onClick = { behaviorFilter = type },
+                    label = { Text(PersianUtils.getEngagementTypePersianName(type)) }
+                )
+            }
         }
+
+        val displaySenders = senders
+            .filter {
+                showAll || (it.sender.senderType != "PERSONAL" && it.sender.senderType != "UNKNOWN")
+            }
+            .filter { behaviorFilter == null || it.behavior == behaviorFilter }
 
         if (displaySenders.isEmpty()) {
             EmptyState(
@@ -86,10 +141,12 @@ fun SendersScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(displaySenders, key = { it.id }) { sender ->
+                items(displaySenders, key = { it.sender.id }) { item ->
                     SenderCard(
-                        sender = sender,
-                        onClick = { onSenderClick(sender.id) }
+                        sender = item.sender,
+                        behavior = item.behavior,
+                        summary = item.engagement,
+                        onClick = { onSenderClick(item.sender.id) }
                     )
                 }
             }
@@ -98,7 +155,12 @@ fun SendersScreen(
 }
 
 @Composable
-fun SenderCard(sender: SmsSender, onClick: () -> Unit) {
+fun SenderCard(
+    sender: SmsSender,
+    behavior: String = EngagementType.UNKNOWN,
+    summary: EngagementSummary = EngagementSummary(),
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -118,6 +180,25 @@ fun SenderCard(sender: SmsSender, onClick: () -> Unit) {
                     color = PrimaryBlue
                 )
                 SenderTypeBadge(type = sender.senderType)
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EngagementBadge(type = behavior)
+                val summaryText = engagementSummaryText(summary)
+                if (summaryText.isNotEmpty()) {
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -172,6 +253,27 @@ fun SenderCard(sender: SmsSender, onClick: () -> Unit) {
     }
 }
 
+private fun summarizeMessages(messages: List<SmsMessage>): EngagementSummary {
+    var action = 0
+    var advertising = 0
+    var informational = 0
+    var unknown = 0
+    for (message in messages) {
+        when (message.engagementType) {
+            EngagementType.ACTION_BASED -> action++
+            EngagementType.ADVERTISING -> advertising++
+            EngagementType.INFORMATIONAL -> informational++
+            else -> unknown++
+        }
+    }
+    return EngagementSummary(
+        actionCount = action,
+        advertisingCount = advertising,
+        informationalCount = informational,
+        unknownCount = unknown
+    )
+}
+
 // Sender Detail Screen
 @HiltViewModel
 class SenderDetailViewModel @Inject constructor(
@@ -219,6 +321,7 @@ fun SenderDetailScreen(
     val messages by viewModel.messages.collectAsStateWithLifecycle(emptyList())
     val urls by viewModel.urls.collectAsStateWithLifecycle(emptyList())
     val mappings by viewModel.mappings.collectAsStateWithLifecycle(emptyList())
+    val engagementSummary = remember(messages) { summarizeMessages(messages) }
 
     Scaffold(
         topBar = {
@@ -251,7 +354,17 @@ fun SenderDetailScreen(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         SenderTypeBadge(type = s.senderType)
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        EngagementBadge(type = engagementSummary.behaviorType)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        InfoRow("نوع رفتار", PersianUtils.getEngagementTypePersianName(engagementSummary.behaviorType))
+                        InfoRow("کاربرمحور", PersianUtils.formatNumber(engagementSummary.actionCount))
+                        InfoRow("تبلیغاتی", PersianUtils.formatNumber(engagementSummary.advertisingCount))
+                        InfoRow("اطلاع‌رسانی", PersianUtils.formatNumber(engagementSummary.informationalCount))
+                        if (engagementSummary.unknownCount > 0) {
+                            InfoRow("نامشخص", PersianUtils.formatNumber(engagementSummary.unknownCount))
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
                         InfoRow("نرمال‌سازی شده", s.senderAddressNormalized)
                         InfoRow("پیش‌شماره", s.prefix)
                         InfoRow("فرمت", PersianUtils.getSenderFormatPersianName(s.senderFormat))
@@ -286,6 +399,7 @@ fun SenderDetailScreen(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 CategoryBadge(category = msg.mainCategory)
+                                EngagementBadge(type = msg.engagementType)
                                 if (msg.containsOtp) {
                                     Text("OTP", style = MaterialTheme.typography.labelSmall,
                                         color = WarningOrange)

@@ -22,6 +22,10 @@ interface SmsSenderDao {
     @Query("SELECT * FROM sms_senders ORDER BY last_seen_at DESC")
     fun getAllSenders(): Flow<List<SmsSender>>
 
+    /** One-shot variant used by the export engine. */
+    @Query("SELECT * FROM sms_senders ORDER BY total_message_count DESC, id ASC")
+    suspend fun getAllSendersOnce(): List<SmsSender>
+
     @Query("SELECT * FROM sms_senders WHERE sender_type = :type ORDER BY last_seen_at DESC")
     fun getSendersByType(type: String): Flow<List<SmsSender>>
 
@@ -52,6 +56,34 @@ interface SmsSenderDao {
 
     @Query("DELETE FROM sms_senders")
     suspend fun deleteAll()
+
+    /**
+     * Recompute the aggregate counters of one sender from the message table.
+     *
+     * The counters used to be incremented before deduplication, so running the
+     * history import more than once inflated them. Recomputing from the
+     * authoritative rows keeps the senders list in sync with the messages.
+     */
+    @Query("""
+        UPDATE sms_senders SET
+            total_message_count = (SELECT COUNT(*) FROM sms_messages m WHERE m.sender_id = sms_senders.id),
+            unique_message_count = (SELECT COUNT(DISTINCT m.message_body_hash) FROM sms_messages m WHERE m.sender_id = sms_senders.id),
+            first_seen_at = COALESCE((SELECT MIN(m.received_at) FROM sms_messages m WHERE m.sender_id = sms_senders.id), first_seen_at),
+            last_seen_at = COALESCE((SELECT MAX(m.received_at) FROM sms_messages m WHERE m.sender_id = sms_senders.id), last_seen_at),
+            updated_at = :now
+        WHERE id = :senderId
+    """)
+    suspend fun refreshMessageStatistics(senderId: Long, now: Long)
+
+    @Query("""
+        UPDATE sms_senders SET
+            total_message_count = (SELECT COUNT(*) FROM sms_messages m WHERE m.sender_id = sms_senders.id),
+            unique_message_count = (SELECT COUNT(DISTINCT m.message_body_hash) FROM sms_messages m WHERE m.sender_id = sms_senders.id),
+            first_seen_at = COALESCE((SELECT MIN(m.received_at) FROM sms_messages m WHERE m.sender_id = sms_senders.id), first_seen_at),
+            last_seen_at = COALESCE((SELECT MAX(m.received_at) FROM sms_messages m WHERE m.sender_id = sms_senders.id), last_seen_at),
+            updated_at = :now
+    """)
+    suspend fun recalculateAllStatistics(now: Long)
 }
 
 data class SenderTypeCount(

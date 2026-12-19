@@ -6,6 +6,7 @@ import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import com.smsintelligence.core.data.datastore.PreferencesDataStore
+import com.smsintelligence.core.engine.classifier.EngagementClassificationEngine
 import com.smsintelligence.core.engine.classifier.MessageClassificationEngine
 import com.smsintelligence.core.engine.extractor.EntityExtractor
 import com.smsintelligence.core.engine.privacy.PrivacyEngine
@@ -69,6 +70,7 @@ class SmsProcessor @Inject constructor(
     private val preferencesDataStore: PreferencesDataStore,
     private val senderEngine: SenderIdentificationEngine,
     private val classifier: MessageClassificationEngine,
+    private val engagementClassifier: EngagementClassificationEngine,
     private val entityExtractor: EntityExtractor,
     private val privacyEngine: PrivacyEngine,
     private val messageRepository: com.smsintelligence.core.data.repository.MessageRepository
@@ -78,8 +80,9 @@ class SmsProcessor @Inject constructor(
      * Process an array of SmsMessage objects (handles multipart).
      */
     suspend fun processIncomingMessages(messages: Array<SmsMessage>) {
-        // Check if collection is enabled
+        // Check if collection is enabled and the user has consented
         if (!preferencesDataStore.isCollectionEnabled()) return
+        if (!preferencesDataStore.isConsentGranted()) return
 
         // Combine multipart messages
         val senderAddress = messages.firstOrNull()?.originatingAddress ?: return
@@ -109,13 +112,23 @@ class SmsProcessor @Inject constructor(
 
         // 2. Skip personal messages (unless user has opted to review)
         if (senderResult.isPersonal) {
-            messageRepository.recordPersonalExclusion()
+            messageRepository.recordPersonalExclusion(timestamp)
             return
         }
 
-        // 3. Redact sensitive information
+        // 3. Redact sensitive information. As a second safety net, if the
+        // entity extractor recognises OTP context in the original message but
+        // the redaction engine did not, the whole body is still removed.
         val redactionResult = privacyEngine.redact(messageBody)
-        val safeBody = redactionResult.redactedText
+        val redactionMarkedOtp = redactionResult.redactionTypes.any {
+            it == "OTP_CODE" || it == "OTP_MESSAGE"
+        }
+        val containsOtp = redactionMarkedOtp || entityExtractor.detectOtp(messageBody)
+        val safeBody = if (!redactionMarkedOtp && containsOtp) {
+            "[متن پیام حاوی رمز یکبار مصرف حذف شد]"
+        } else {
+            redactionResult.redactedText
+        }
 
         // 4. Classify message
         val classification = classifier.classify(safeBody, senderAddress)
@@ -123,7 +136,16 @@ class SmsProcessor @Inject constructor(
         // 5. Extract entities
         val entities = entityExtractor.extract(safeBody)
 
-        // 6. Store in database
+        // 6. Separate action-based / advertising / informational messages.
+        // The original body is used because OTP messages may have their code
+        // masked and would otherwise lose their action context.
+        val engagementType = engagementClassifier.classify(
+            message = messageBody,
+            category = classification.mainCategory,
+            containsOtp = containsOtp
+        )
+
+        // 7. Store in database
         messageRepository.storeMessage(
             senderAddressOriginal = senderResult.originalAddress,
             senderAddressNormalized = senderResult.normalizedAddress,
@@ -139,8 +161,9 @@ class SmsProcessor @Inject constructor(
             subCategory = classification.subCategory,
             classificationConfidence = classification.confidence,
             classificationMethod = classification.method,
+            engagementType = engagementType,
             containsUrl = entities.containsUrl,
-            containsOtp = entities.containsOtp,
+            containsOtp = containsOtp,
             containsPhone = entities.containsPhone,
             urls = entities.urls.map { urlData ->
                 Triple(urlData.originalUrl, urlData.normalizedDomain,

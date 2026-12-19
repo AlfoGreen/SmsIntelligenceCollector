@@ -17,7 +17,7 @@ class MessageClassificationEngine @Inject constructor() {
         const val CAT_BANKING = "بانکی"
         const val CAT_AUTHENTICATION = "احراز هویت"
         const val CAT_ADVERTISING = "تبلیغاتی"
-        const val CAT_SHOPPING = "خرید و فروشگاهی"
+        const val CAT_SHOPPING = "خرید کالا"
         const val CAT_GOVERNMENT = "دولتی"
         const val CAT_TELECOM = "مخابرات"
         const val CAT_TRANSPORT = "حمل و نقل"
@@ -30,6 +30,15 @@ class MessageClassificationEngine @Inject constructor() {
         const val CAT_CHARITY = "خیریه"
         const val CAT_TRAVEL = "گردشگری"
         const val CAT_SECURITY = "امنیتی"
+        const val CAT_CULTURE = "فرهنگی"
+        const val CAT_ART = "هنری"
+        const val CAT_DIGITAL = "ارتباطات دیجیتال"
+        const val CAT_REAL_ESTATE = "مسکن و املاک"
+        const val CAT_AUTOMOTIVE = "خودرو"
+        const val CAT_JOBS = "استخدام و کاریابی"
+        const val CAT_SPORTS = "ورزش"
+        const val CAT_FOOD = "غذا و رستوران"
+        const val CAT_FINANCE = "مالی و سرمایه‌گذاری"
         const val CAT_UNKNOWN = "نامشخص"
 
         // English aliases for database
@@ -49,6 +58,15 @@ class MessageClassificationEngine @Inject constructor() {
         const val CAT_CHARITY_EN = "Charity"
         const val CAT_TRAVEL_EN = "Travel"
         const val CAT_SECURITY_EN = "Security"
+        const val CAT_CULTURE_EN = "Culture"
+        const val CAT_ART_EN = "Art"
+        const val CAT_DIGITAL_EN = "Digital"
+        const val CAT_REAL_ESTATE_EN = "RealEstate"
+        const val CAT_AUTOMOTIVE_EN = "Automotive"
+        const val CAT_JOBS_EN = "Jobs"
+        const val CAT_SPORTS_EN = "Sports"
+        const val CAT_FOOD_EN = "Food"
+        const val CAT_FINANCE_EN = "Finance"
         const val CAT_UNKNOWN_EN = "Unknown"
     }
 
@@ -60,6 +78,20 @@ class MessageClassificationEngine @Inject constructor() {
         val method: String = "RULE_BASED",
         val matchedKeywords: List<String> = emptyList()
     )
+
+    data class CategoryInfo(
+        val name: String,
+        val nameEn: String
+    )
+
+    /**
+     * All categories known to the engine, including ones that currently have
+     * no messages. Useful for showing a complete category list in the UI.
+     */
+    fun getCategoryInfos(): List<CategoryInfo> {
+        return categoryKeywords.keys.map { CategoryInfo(it, getEnglishName(it)) } +
+            CategoryInfo(CAT_UNKNOWN, CAT_UNKNOWN_EN)
+    }
 
     private val categoryKeywords: Map<String, CategoryKeywords> = buildCategoryMap()
 
@@ -162,26 +194,7 @@ class MessageClassificationEngine @Inject constructor() {
     )
 
     private fun normalizeText(text: String): String {
-        // Convert Persian digits to English
-        val persianDigits = "۰۱۲۳۴۵۶۷۸۹"
-        val englishDigits = "0123456789"
-        var result = text
-        persianDigits.forEachIndexed { i, c ->
-            result = result.replace(c, englishDigits[i])
-        }
-        // Convert Arabic digits
-        val arabicDigits = "٠١٢٣٤٥٦٧٨٩"
-        arabicDigits.forEachIndexed { i, c ->
-            result = result.replace(c, englishDigits[i])
-        }
-        // Normalize Persian characters
-        result = result
-            .replace('\u06CC', '\u064A') // Persian yeh -> Arabic yeh
-            .replace('\u06A9', '\u0643') // Persian keh -> Arabic kaf
-            .replace('\u0649', '\u064A') // Alef maqsura -> yeh
-            .replace('\u0629', '\u0647') // Teh marbuta -> heh
-
-        return result.trim().lowercase()
+        return com.smsintelligence.core.util.TextNormalizer.normalize(text)
     }
 
     private fun getEnglishName(persianName: String): String {
@@ -202,12 +215,21 @@ class MessageClassificationEngine @Inject constructor() {
             CAT_CHARITY -> CAT_CHARITY_EN
             CAT_TRAVEL -> CAT_TRAVEL_EN
             CAT_SECURITY -> CAT_SECURITY_EN
+            CAT_CULTURE -> CAT_CULTURE_EN
+            CAT_ART -> CAT_ART_EN
+            CAT_DIGITAL -> CAT_DIGITAL_EN
+            CAT_REAL_ESTATE -> CAT_REAL_ESTATE_EN
+            CAT_AUTOMOTIVE -> CAT_AUTOMOTIVE_EN
+            CAT_JOBS -> CAT_JOBS_EN
+            CAT_SPORTS -> CAT_SPORTS_EN
+            CAT_FOOD -> CAT_FOOD_EN
+            CAT_FINANCE -> CAT_FINANCE_EN
             else -> CAT_UNKNOWN_EN
         }
     }
 
     private fun buildCategoryMap(): Map<String, CategoryKeywords> {
-        return mapOf(
+        val raw = mapOf(
             CAT_BANKING to CategoryKeywords(
                 weight = 1.1f,
                 mainKeywords = listOf(
@@ -216,22 +238,17 @@ class MessageClassificationEngine @Inject constructor() {
                     "شتاب", "شبا", "وام", "قسط", "سپرده",
                     "اعتبار", "تسهیلات", "سود", "چک", "رمز پویا",
                     "bank", "account", "deposit", "withdrawal",
-                    "زرین‌پال", "آسان‌پرداخت", "به‌پرداخت",
-                    "سامان", "پاسارگاد", "ملت", "ملی", "صادرات",
-                    "سپه", "تجارت", "مسکن", "کشاورزی", "صنعت و معدن",
-                    "توسعه صادرات", "رفاه", "اقتصاد نوین", "پارسیان",
-                    "قرض‌الحسنه", "رسالت", "مهر", "آینده", "شهر",
-                    "خاورمیانه", "سرمایه", "کارآفرین"
+                    "زرین‌پال", "آسان‌پرداخت", "به‌پرداخت"
                 ),
                 subCategoryKeywords = mapOf(
-                    "واریز" to listOf("واریز", "افزایش موجودی", "شارژ"),
+                    "واریز" to listOf("واریز", "افزایش موجودی"),
                     "برداشت" to listOf("برداشت", "کاهش موجودی", "برداشت وجه"),
                     "خرید" to listOf("خرید", "پرداخت موفق", "پایانه فروش"),
                     "رمز پویا" to listOf("رمز پویا", "رمز یکبار مصرف"),
                     "وام" to listOf("وام", "تسهیلات", "تقسیط"),
                     "کارت به کارت" to listOf("کارت به کارت", "انتقال وجه")
                 ),
-                exclusionKeywords = listOf("بیمه", "تخفیف", "جشنواره")
+                exclusionKeywords = listOf("بیمه", "تخفیف", "جشنواره", "کارت ملی")
             ),
 
             CAT_AUTHENTICATION to CategoryKeywords(
@@ -296,8 +313,7 @@ class MessageClassificationEngine @Inject constructor() {
                     "نظام وظیفه", "پلیس", "راهور",
                     "تأمین اجتماعی", "بهداشت", "وزارت بهداشت",
                     "سجام", "شاهکار", "دولت همراه",
-                    "ثنا", "عدل", "قضایی", "دادگاه",
-                    "پست", "شرکت پست", "پست پیشتاز"
+                    "ثنا", "عدل", "قضایی", "دادگاه"
                 ),
                 subCategoryKeywords = mapOf(
                     "مالیات" to listOf("مالیات", "دارایی", "مودیان"),
@@ -499,7 +515,172 @@ class MessageClassificationEngine @Inject constructor() {
                     "مسدودی" to listOf("مسدود", "block", "غیرفعال"),
                     "هشدار" to listOf("هشدار", "alert", "توجه")
                 )
+            ),
+
+            CAT_CULTURE to CategoryKeywords(
+                weight = 0.9f,
+                mainKeywords = listOf(
+                    "فرهنگی", "فرهنگ", "وزارت فرهنگ", "ارشاد", "میراث فرهنگی",
+                    "موزه", "کتابخانه", "کتاب", "نشر", "نمایشگاه کتاب",
+                    "ادبیات", "شعر", "داستان", "تئاتر", "سینما", "فیلم",
+                    "جشنواره فرهنگی", "هفته کتاب", "فرهنگسرا", "خانه فرهنگ",
+                    "کانون فرهنگی", "نوروز", "یلدا", "شب یلدا", "چهارشنبه سوری",
+                    "مراسم", "آیین"
+                ),
+                subCategoryKeywords = mapOf(
+                    "کتاب" to listOf("کتاب", "نشر", "نمایشگاه کتاب", "کتابخانه"),
+                    "سینما و تئاتر" to listOf("سینما", "تئاتر", "فیلم", "نمایش"),
+                    "میراث" to listOf("میراث", "موزه", "بنای تاریخی"),
+                    "مناسبت" to listOf("نوروز", "یلدا", "شب یلدا", "چهارشنبه سوری", "مراسم", "آیین")
+                ),
+                exclusionKeywords = listOf(
+                    "تخفیف", "فروش ویژه", "حراج", "کد تخفیف", "خرید کنید", "جشنواره فروش"
+                )
+            ),
+
+            CAT_ART to CategoryKeywords(
+                weight = 0.9f,
+                mainKeywords = listOf(
+                    "هنری", "هنر", "هنرمند", "نقاشی", "خوشنویسی", "خطاطی",
+                    "موسیقی", "کنسرت", "گالری", "نمایشگاه هنری", "صنایع دستی",
+                    "عکاسی", "مجسمه", "سفال", "فرش دستباف", "طراحی", "کارگاه هنری",
+                    "هنرهای تجسمی", "هنرهای نمایشی", "ارکستر"
+                ),
+                subCategoryKeywords = mapOf(
+                    "موسیقی" to listOf("موسیقی", "کنسرت", "ارکستر", "آهنگ"),
+                    "نقاشی" to listOf("نقاشی", "خوشنویسی", "خطاطی", "طراحی", "گالری", "نمایشگاه هنری"),
+                    "صنایع دستی" to listOf("صنایع دستی", "سفال", "فرش دستباف", "مجسمه")
+                ),
+                exclusionKeywords = listOf(
+                    "تخفیف", "فروش ویژه", "حراج", "کد تخفیف", "خرید کنید"
+                )
+            ),
+
+            CAT_DIGITAL to CategoryKeywords(
+                weight = 0.9f,
+                mainKeywords = listOf(
+                    "ارتباطات دیجیتال", "فناوری اطلاعات", "پیام‌رسان", "شبکه اجتماعی",
+                    "اپلیکیشن", "نرم‌افزار", "سایت", "وب‌سایت", "دامنه", "هاست",
+                    "سرور", "ایمیل", "اکانت", "حساب کاربری", "گوگل", "تلگرام",
+                    "واتساپ", "اینستاگرام", "یوتیوب", "لینکدین", "توییتر",
+                    "پلتفرم", "سرویس ابری", "رایانش ابری", "برنامه موبایل",
+                    "به‌روزرسانی", "آپدیت", "پشتیبانی فنی", "فناوری", "دیجیتال",
+                    "کسب‌وکار آنلاین"
+                ),
+                subCategoryKeywords = mapOf(
+                    "پیام‌رسان" to listOf("پیام‌رسان", "واتساپ", "تلگرام"),
+                    "شبکه اجتماعی" to listOf("شبکه اجتماعی", "اینستاگرام", "توییتر", "لینکدین", "یوتیوب"),
+                    "اپلیکیشن" to listOf("اپلیکیشن", "نرم‌افزار", "برنامه موبایل", "آپدیت", "به‌روزرسانی"),
+                    "وب و میزبانی" to listOf("سایت", "وب‌سایت", "دامنه", "هاست", "سرور", "ایمیل", "پلتفرم")
+                ),
+                exclusionKeywords = listOf("تخفیف", "فروش ویژه", "حراج", "کد تخفیف")
+            ),
+
+            CAT_REAL_ESTATE to CategoryKeywords(
+                weight = 0.95f,
+                mainKeywords = listOf(
+                    "مسکن", "املاک", "ملک", "آپارتمان", "خانه", "ویلا", "زمین",
+                    "اجاره", "رهن", "ودیعه", "پیش‌فروش", "متراژ", "مشاور املاک",
+                    "سند مالکیت", "شهرک", "مجتمع مسکونی", "واحد مسکونی",
+                    "خرید خانه", "فروش خانه", "رهن و اجاره"
+                ),
+                subCategoryKeywords = mapOf(
+                    "اجاره" to listOf("اجاره", "رهن", "ودیعه"),
+                    "خرید و فروش" to listOf("خرید", "فروش", "آپارتمان", "خانه", "ملک"),
+                    "پیش‌فروش" to listOf("پیش‌فروش", "پیش فروش")
+                ),
+                exclusionKeywords = listOf("بیمه", "وام", "تسهیلات", "بانک", "تخفیف", "حراج")
+            ),
+
+            CAT_AUTOMOTIVE to CategoryKeywords(
+                weight = 0.9f,
+                mainKeywords = listOf(
+                    "خودرو", "ماشین", "اتومبیل", "لیزینگ", "معاینه فنی",
+                    "کارشناسی خودرو", "قطعات یدکی", "نمایندگی فروش", "خودروی صفر",
+                    "پیش‌فروش خودرو", "کارخانه خودرو", "رانندگی", "گواهینامه",
+                    "پلاک", "خودروی دست دوم", "سرویس دوره‌ای خودرو", "کارواش",
+                    "روغن موتور"
+                ),
+                subCategoryKeywords = mapOf(
+                    "خرید و فروش" to listOf("خرید", "فروش", "خودروی صفر", "دست دوم", "لیزینگ"),
+                    "خدمات" to listOf("معاینه فنی", "کارشناسی", "سرویس", "تعمیر", "قطعات یدکی", "کارواش")
+                ),
+                exclusionKeywords = listOf("بیمه", "وام", "تسهیلات", "بانک", "تخفیف", "حراج")
+            ),
+
+            CAT_JOBS to CategoryKeywords(
+                weight = 0.95f,
+                mainKeywords = listOf(
+                    "استخدام", "دعوت به همکاری", "فرصت شغلی", "موقعیت شغلی",
+                    "کاریابی", "رزومه", "مصاحبه", "شغل", "کارمند", "نیازمند نیرو",
+                    "آگهی استخدام", "کارآموز", "کارآموزی", "حقوق و مزایا",
+                    "دورکاری", "کار پاره وقت", "به کارگیری", "نیروی کار"
+                ),
+                subCategoryKeywords = mapOf(
+                    "دعوت به همکاری" to listOf("دعوت به همکاری", "فرصت شغلی", "موقعیت شغلی", "آگهی استخدام", "نیازمند نیرو"),
+                    "رزومه" to listOf("رزومه", "مصاحبه", "کارآموز", "کارآموزی"),
+                    "شرایط" to listOf("حقوق و مزایا", "دورکاری", "کار پاره وقت")
+                ),
+                exclusionKeywords = listOf("تبلیغات", "تخفیف", "حراج", "فروش ویژه")
+            ),
+
+            CAT_SPORTS to CategoryKeywords(
+                weight = 0.8f,
+                mainKeywords = listOf(
+                    "ورزش", "ورزشی", "فوتبال", "والیبال", "بسکتبال", "لیگ",
+                    "المپیک", "باشگاه", "تمرین", "مسابقه", "ورزشگاه",
+                    "قهرمانی", "بازی", "مربی", "تیم ملی", "جام جهانی"
+                ),
+                subCategoryKeywords = mapOf(
+                    "فوتبال" to listOf("فوتبال", "لیگ", "تیم ملی", "جام جهانی"),
+                    "باشگاه" to listOf("باشگاه", "تمرین", "مربی", "ورزشگاه"),
+                    "مسابقه" to listOf("مسابقه", "قهرمانی", "المپیک")
+                ),
+                exclusionKeywords = listOf("تخفیف", "حراج", "فروش ویژه", "کد تخفیف")
+            ),
+
+            CAT_FOOD to CategoryKeywords(
+                weight = 0.8f,
+                mainKeywords = listOf(
+                    "رستوران", "کافه", "غذا", "سفارش غذا", "فست‌فود", "پیک غذا",
+                    "منو", "کباب", "پیتزا", "ساندویچ", "صبحانه", "ناهار", "شام",
+                    "کترینگ", "قنادی", "شیرینی", "نوشیدنی", "کافی شاپ", "برگر",
+                    "مرغ سوخاری"
+                ),
+                subCategoryKeywords = mapOf(
+                    "سفارش" to listOf("سفارش غذا", "پیک غذا", "سفارش آنلاین", "منو"),
+                    "کافه" to listOf("کافه", "کافی شاپ", "نوشیدنی", "قهوه"),
+                    "رستوران" to listOf("رستوران", "فست‌فود", "کباب", "پیتزا", "ساندویچ", "برگر")
+                ),
+                exclusionKeywords = listOf("تخفیف", "فروش ویژه", "حراج", "کد تخفیف")
+            ),
+
+            CAT_FINANCE to CategoryKeywords(
+                weight = 0.95f,
+                mainKeywords = listOf(
+                    "بورس", "سهام", "سرمایه‌گذاری", "صندوق", "رمزارز", "کریپتو",
+                    "کارگزاری", "سبدگردان", "بازار سرمایه", "اوراق", "طلا",
+                    "دلار", "ارز دیجیتال", "بیت‌کوین", "کارمزد", "پرتفوی",
+                    "تحلیل تکنیکال", "صندوق درآمد ثابت"
+                ),
+                subCategoryKeywords = mapOf(
+                    "بورس" to listOf("بورس", "سهام", "کارگزاری", "بازار سرمایه", "تحلیل تکنیکال"),
+                    "سرمایه‌گذاری" to listOf("سرمایه‌گذاری", "صندوق", "سبدگردان", "پرتفوی", "اوراق"),
+                    "رمزارز" to listOf("رمزارز", "کریپتو", "ارز دیجیتال", "بیت‌کوین"),
+                    "طلا و ارز" to listOf("طلا", "دلار", "سکه")
+                ),
+                exclusionKeywords = listOf("تخفیف", "حراج", "فروش ویژه")
             )
         )
+
+        return raw.mapValues { (_, keywords) ->
+            keywords.copy(
+                mainKeywords = keywords.mainKeywords.map { normalizeText(it) },
+                subCategoryKeywords = keywords.subCategoryKeywords.mapValues { (_, words) ->
+                    words.map { normalizeText(it) }
+                },
+                exclusionKeywords = keywords.exclusionKeywords.map { normalizeText(it) }
+            )
+        }
     }
 }

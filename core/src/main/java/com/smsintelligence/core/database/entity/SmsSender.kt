@@ -90,6 +90,7 @@ object SenderFormat {
     const val NUMERIC_2000 = "NUMERIC_2000"
     const val NUMERIC_3000 = "NUMERIC_3000"
     const val NUMERIC_5000 = "NUMERIC_5000"
+    const val NUMERIC_9000 = "NUMERIC_9000"
     const val NUMERIC_OTHER = "NUMERIC_OTHER"
     const val SHORT_CODE = "SHORT_CODE"
     const val ALPHANUMERIC = "ALPHANUMERIC"

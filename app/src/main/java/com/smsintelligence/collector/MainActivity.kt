@@ -36,6 +36,8 @@ import com.smsintelligence.collector.ui.settings.SettingsScreen
 import com.smsintelligence.collector.ui.theme.SmsCollectorTheme
 import com.smsintelligence.core.data.datastore.PreferencesDataStore
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -62,7 +64,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestSmsPermission() {
-        val permissions = mutableListOf(Manifest.permission.RECEIVE_SMS)
+        val permissions = mutableListOf(
+            Manifest.permission.RECEIVE_SMS,
+            Manifest.permission.READ_SMS
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             permissions.add(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -75,31 +80,40 @@ fun AppContent(
     preferencesDataStore: PreferencesDataStore,
     onRequestSmsPermission: () -> Unit
 ) {
-    val onboardingCompleted by preferencesDataStore.isOnboardingCompleted
-        .collectAsStateWithLifecycle(initialValue = false)
-    val consentGranted by preferencesDataStore.isConsentGranted
-        .collectAsStateWithLifecycle(initialValue = false)
+    val onboardingCompleted by produceState<Boolean?>(initialValue = null) {
+        preferencesDataStore.isOnboardingCompleted.collect { value = it }
+    }
+    val scope = rememberCoroutineScope()
+    val completed = onboardingCompleted
+    if (completed == null) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator()
+        }
+        return
+    }
 
     val navController = rememberNavController()
-
-    // Check SMS permission status
-    val context = LocalContext.current
-    val hasSmsPermission = remember {
-        ContextCompat.checkSelfPermission(
-            context, Manifest.permission.RECEIVE_SMS
-        ) == PackageManager.PERMISSION_GRANTED
+    val startDestination = remember {
+        if (completed) Screen.Dashboard.route else Screen.Onboarding.route
     }
 
     NavHost(
         navController = navController,
-        startDestination = if (!onboardingCompleted) Screen.Onboarding.route else Screen.Dashboard.route
+        startDestination = startDestination
     ) {
         composable(Screen.Onboarding.route) {
             OnboardingScreen(
                 onComplete = {
+                    scope.launch { preferencesDataStore.setOnboardingCompleted() }
                     navController.navigate(Screen.Dashboard.route) {
                         popUpTo(Screen.Onboarding.route) { inclusive = true }
                     }
+                },
+                onConsent = {
+                    scope.launch { preferencesDataStore.setConsentGranted(true) }
                 },
                 onRequestPermission = onRequestSmsPermission
             )
@@ -203,6 +217,8 @@ fun MainScaffold(
             }
         }
     ) { padding ->
-        content(padding)
+        Box(modifier = Modifier.padding(padding)) {
+            content(padding)
+        }
     }
 }

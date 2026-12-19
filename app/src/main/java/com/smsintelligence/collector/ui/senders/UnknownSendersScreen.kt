@@ -16,8 +16,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smsintelligence.collector.ui.components.*
 import com.smsintelligence.collector.ui.theme.*
+import com.smsintelligence.core.database.dao.SmsMessageDao
 import com.smsintelligence.core.database.dao.SmsSenderDao
 import com.smsintelligence.core.database.entity.SmsSender
+import com.smsintelligence.core.domain.model.EngagementSummary
+import com.smsintelligence.core.domain.model.summarizeBySender
 import com.smsintelligence.core.util.PersianUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -26,11 +29,24 @@ import javax.inject.Inject
 
 @HiltViewModel
 class UnknownSendersViewModel @Inject constructor(
-    private val smsSenderDao: SmsSenderDao
+    private val smsSenderDao: SmsSenderDao,
+    private val smsMessageDao: SmsMessageDao
 ) : androidx.lifecycle.ViewModel() {
 
-    val unknownSenders = smsSenderDao.getUnknownSenders()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val unknownSenders: StateFlow<List<SenderWithBehavior>> = combine(
+        smsSenderDao.getUnknownSenders(),
+        smsMessageDao.getEngagementCountsBySender()
+    ) { senders, engagementCounts ->
+        val summaries = summarizeBySender(engagementCounts)
+        senders.map { sender ->
+            val summary = summaries[sender.id] ?: EngagementSummary()
+            SenderWithBehavior(
+                sender = sender,
+                engagement = summary,
+                behavior = summary.behaviorType
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun updateSenderType(sender: SmsSender, newType: String) {
         viewModelScope.launch {
@@ -88,7 +104,8 @@ fun UnknownSendersScreen(
                 )
             }
 
-            items(senders, key = { it.id }) { sender ->
+            items(senders, key = { it.sender.id }) { item ->
+                val sender = item.sender
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -118,6 +135,24 @@ fun UnknownSendersScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            EngagementBadge(type = item.behavior)
+                            val summaryText = engagementSummaryText(item.engagement)
+                            if (summaryText.isNotEmpty()) {
+                                Text(
+                                    text = summaryText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = TextSecondary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.height(8.dp))
@@ -154,7 +189,7 @@ fun UnknownSendersScreen(
                                 onClick = {
                                     viewModel.updateSenderType(sender, "FIXED_LINE")
                                 },
-                                label = { Text("تبلیغاتی", style = MaterialTheme.typography.labelSmall) }
+                                label = { Text("خط ثابت", style = MaterialTheme.typography.labelSmall) }
                             )
                         }
                     }
@@ -182,7 +217,6 @@ private fun ClassifyDialog(
                 RadioButtonRow("کد کوتاه", "SHORT_CODE", selectedType) { selectedType = it }
                 RadioButtonRow("حرفی-عددی", "ALPHANUMERIC", selectedType) { selectedType = it }
                 RadioButtonRow("خط ثابت", "FIXED_LINE", selectedType) { selectedType = it }
-                RadioButtonRow("تبلیغاتی", "ADVERTISING", selectedType) { selectedType = it }
             }
         },
         confirmButton = {

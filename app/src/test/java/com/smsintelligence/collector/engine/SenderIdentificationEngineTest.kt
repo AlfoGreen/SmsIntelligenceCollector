@@ -261,6 +261,36 @@ class SenderIdentificationEngineTest {
     }
 
     @Test
+    fun `organizational numeric - 9000 prefix`() {
+        val result = engine.identify("90001234567")
+        assertEquals(com.smsintelligence.core.database.entity.SenderType.ORGANIZATIONAL_NUMERIC, result.senderType)
+        assertEquals(com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_9000, result.senderFormat)
+        assertFalse(result.isPersonal)
+    }
+
+    @Test
+    fun `normalize - organizational 9000 with +98`() {
+        val normalized = engine.normalizeNumber("+9890001234567")
+        assertEquals("90001234567", normalized)
+    }
+
+    @Test
+    fun `short 9000 service number with +98`() {
+        val result = engine.identify("+9890007602")
+        assertEquals("90007602", result.normalizedAddress)
+        assertEquals(com.smsintelligence.core.database.entity.SenderType.ORGANIZATIONAL_NUMERIC, result.senderType)
+        assertEquals(com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_9000, result.senderFormat)
+    }
+
+    @Test
+    fun `short 9000 service number with leading zero`() {
+        val result = engine.identify("090007602")
+        assertEquals("90007602", result.normalizedAddress)
+        assertEquals(com.smsintelligence.core.database.entity.SenderType.ORGANIZATIONAL_NUMERIC, result.senderType)
+        assertEquals(com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_9000, result.senderFormat)
+    }
+
+    @Test
     fun `normalize - fixed line with +98`() {
         val normalized = engine.normalizeNumber("+982112345678")
         assertEquals("02112345678", normalized)

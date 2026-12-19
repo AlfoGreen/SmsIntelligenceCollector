@@ -16,6 +16,9 @@ interface SenderOrganizationMappingDao {
     @Query("SELECT * FROM sender_organization_mappings WHERE sender_id = :senderId")
     suspend fun getMappingsBySenderId(senderId: Long): List<SenderOrganizationMapping>
 
+    @Query("SELECT * FROM sender_organization_mappings ORDER BY id")
+    suspend fun getAllMappingsOnce(): List<SenderOrganizationMapping>
+
     @Query("SELECT * FROM sender_organization_mappings WHERE organization_name = :orgName")
     fun getMappingsByOrganization(orgName: String): Flow<List<SenderOrganizationMapping>>
 

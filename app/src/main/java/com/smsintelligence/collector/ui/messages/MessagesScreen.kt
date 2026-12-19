@@ -141,6 +141,10 @@ fun MessagesScreen(
                     InfoRow("زمان", PersianUtils.formatDate(message.receivedAt))
                     InfoRow("امتیاز اطمینان", "${(message.classificationConfidence * 100).toInt()}%")
                     InfoRow("روش", message.classificationMethod)
+                    InfoRow(
+                        "نوع رفتار",
+                        PersianUtils.getEngagementTypePersianName(message.engagementType)
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "متن پیام:",
@@ -221,11 +225,18 @@ fun MessageCard(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            Text(
-                text = PersianUtils.formatDate(message.receivedAt),
-                style = MaterialTheme.typography.labelSmall,
-                color = TextHint
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = PersianUtils.formatDate(message.receivedAt),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextHint
+                )
+                EngagementBadge(type = message.engagementType)
+            }
         }
     }
 }

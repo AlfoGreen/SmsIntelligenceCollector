@@ -10,11 +10,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 object DatabaseMigrations {
 
     /**
-     * Migration from version 1 to 2 (placeholder for future use).
+     * Version 2 adds the engagement (action-based / advertising) dimension.
      */
     val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(database: SupportSQLiteDatabase) {
-            // Future schema changes
+            database.execSQL(
+                "ALTER TABLE sms_messages ADD COLUMN engagement_type TEXT NOT NULL DEFAULT 'UNKNOWN'"
+            )
         }
     }
 

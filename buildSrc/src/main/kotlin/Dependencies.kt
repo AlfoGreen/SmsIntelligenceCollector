@@ -2,8 +2,8 @@ object Versions {
     const val compileSdk = 35
     const val minSdk = 26
     const val targetSdk = 35
-    const val versionCode = 1
-    const val versionName = "1.0.0"
+    const val versionCode = 8
+    const val versionName = "1.3.0"
 
     const val kotlin = "2.1.0"
     const val agp = "8.7.3"
@@ -100,5 +100,4 @@ object Plugins {
     const val hilt = "com.google.dagger.hilt.android"
     const val ksp = "com.google.devtools.ksp"
 }
-
 

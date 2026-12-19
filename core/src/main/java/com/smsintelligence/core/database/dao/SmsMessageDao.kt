@@ -2,6 +2,7 @@ package com.smsintelligence.core.database.dao
 
 import androidx.room.*
 import com.smsintelligence.core.database.entity.SmsMessage
+import com.smsintelligence.core.domain.model.SenderEngagementCount
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -25,6 +26,10 @@ interface SmsMessageDao {
     @Query("SELECT * FROM sms_messages ORDER BY received_at DESC")
     fun getAllMessages(): Flow<List<SmsMessage>>
 
+    /** One-shot variant used by the export engine (Flow collection is not needed there). */
+    @Query("SELECT * FROM sms_messages ORDER BY received_at ASC, id ASC")
+    suspend fun getAllMessagesOnce(): List<SmsMessage>
+
     @Query("SELECT * FROM sms_messages WHERE sender_id = :senderId ORDER BY received_at DESC")
     fun getMessagesBySender(senderId: Long): Flow<List<SmsMessage>>
 
@@ -47,6 +52,18 @@ interface SmsMessageDao {
 
     @Query("SELECT COUNT(*) FROM sms_messages")
     fun getTotalCount(): Flow<Int>
+
+    @Query("""
+        SELECT sender_id AS senderId,
+               engagement_type AS engagementType,
+               COUNT(*) AS count
+        FROM sms_messages
+        GROUP BY sender_id, engagement_type
+    """)
+    fun getEngagementCountsBySender(): Flow<List<SenderEngagementCount>>
+
+    @Query("SELECT COUNT(*) FROM sms_messages")
+    suspend fun countMessages(): Int
 
     @Query("SELECT COUNT(*) FROM sms_messages WHERE main_category = :category")
     fun getCountByCategory(category: String): Flow<Int>
@@ -93,6 +110,14 @@ interface SmsMessageDao {
         ORDER BY cnt DESC
     """)
     fun getCategoryDistribution(): Flow<List<CategoryCount>>
+
+    @Query("""
+        SELECT main_category, COUNT(*) as cnt
+        FROM sms_messages
+        GROUP BY main_category
+        ORDER BY cnt DESC
+    """)
+    suspend fun getCategoryDistributionOnce(): List<CategoryCount>
 
     @Query("""
         SELECT s.sender_address_normalized, COUNT(*) as cnt 

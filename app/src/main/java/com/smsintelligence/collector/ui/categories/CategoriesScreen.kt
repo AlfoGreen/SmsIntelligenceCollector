@@ -20,6 +20,7 @@ import com.smsintelligence.collector.ui.theme.*
 import com.smsintelligence.core.database.dao.MessageCategoryDao
 import com.smsintelligence.core.database.dao.SmsMessageDao
 import com.smsintelligence.core.database.entity.MessageCategory
+import com.smsintelligence.core.engine.classifier.MessageClassificationEngine
 import com.smsintelligence.core.util.PersianUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -28,7 +29,8 @@ import javax.inject.Inject
 @HiltViewModel
 class CategoriesViewModel @Inject constructor(
     private val categoryDao: MessageCategoryDao,
-    private val smsMessageDao: SmsMessageDao
+    private val smsMessageDao: SmsMessageDao,
+    private val classificationEngine: MessageClassificationEngine
 ) : androidx.lifecycle.ViewModel() {
 
     val mainCategories = categoryDao.getMainCategories()
@@ -37,6 +39,12 @@ class CategoriesViewModel @Inject constructor(
     // This map stores counts per category name
     val categoryDistribution = smsMessageDao.getCategoryDistribution()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * Full list of categories known to the classifier, including categories
+     * that currently have no messages.
+     */
+    val allCategoryNames: List<String> = classificationEngine.getCategoryInfos().map { it.name }
 }
 
 @Composable
@@ -46,7 +54,13 @@ fun CategoriesScreen(
     val mainCategories by viewModel.mainCategories.collectAsStateWithLifecycle(emptyList())
     val distribution by viewModel.categoryDistribution.collectAsStateWithLifecycle(emptyList())
 
-    if (mainCategories.isEmpty() && distribution.isEmpty()) {
+    val categoryNames = remember(distribution) {
+        viewModel.allCategoryNames.sortedByDescending { name ->
+            distribution.find { it.main_category == name }?.cnt ?: 0
+        }
+    }
+
+    if (mainCategories.isEmpty() && categoryNames.isEmpty()) {
         EmptyState(
             icon = Icons.Filled.Category,
             message = "دسته‌بندی یافت نشد"
@@ -62,8 +76,9 @@ fun CategoriesScreen(
                     CategoryCard(category = category, distribution = distribution)
                 }
             } else {
-                // Show from actual data
-                items(distribution) { dist ->
+                // Show every category known to the classifier, even with zero
+                items(categoryNames) { name ->
+                    val count = distribution.find { it.main_category == name }?.cnt ?: 0
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -76,19 +91,19 @@ fun CategoriesScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                CategoryBadge(category = dist.main_category)
+                                CategoryBadge(category = name)
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = dist.main_category,
+                                    text = name,
                                     style = MaterialTheme.typography.bodyLarge,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
                             Text(
-                                text = PersianUtils.formatNumber(dist.cnt),
+                                text = PersianUtils.formatNumber(count),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = PrimaryBlue
+                                color = if (count > 0) PrimaryBlue else TextHint
                             )
                         }
                     }

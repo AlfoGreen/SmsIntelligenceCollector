@@ -29,6 +29,10 @@ class SenderIdentificationEngine @Inject constructor() {
         private val ORG_2000_REGEX = Regex("^2000\\d{6,}$")
         private val ORG_3000_REGEX = Regex("^3000\\d{6,}$")
         private val ORG_5000_REGEX = Regex("^5000\\d{6,}$")
+        private val ORG_9000_REGEX = Regex("^9000\\d{2,}$")
+        // Short service numbers from the 9000 family can arrive with a leading
+        // zero (e.g. 090007602 for +9890007602).
+        private val SHORT_9000_WITH_ZERO_REGEX = Regex("^0(9000\\d{2,4})$")
         private val ORG_OTHER_NUMERIC = Regex("^[1-9]0{3}\\d{6,}$")
 
         // Short codes: 3-6 digit numbers
@@ -97,6 +101,8 @@ class SenderIdentificationEngine @Inject constructor() {
             normalized = when {
                 // Mobile: 9xx... → 09xx...
                 withoutCode.startsWith("9") && withoutCode.length == 10 -> "0$withoutCode"
+                // 9000 organizational numbers: keep as-is
+                ORG_9000_REGEX.matches(withoutCode) -> withoutCode
                 // Organizational: 1000xxx, 2000xxx, etc. (long numbers) → keep as-is
                 withoutCode.length >= 11 && withoutCode.first().isDigit() &&
                     withoutCode.first() in '1'..'5' -> withoutCode
@@ -108,10 +114,17 @@ class SenderIdentificationEngine @Inject constructor() {
             val withoutCode = normalized.substring(2)
             normalized = when {
                 withoutCode.startsWith("9") && withoutCode.length == 10 -> "0$withoutCode"
+                ORG_9000_REGEX.matches(withoutCode) -> withoutCode
                 withoutCode.length >= 11 && withoutCode.first().isDigit() &&
                     withoutCode.first() in '1'..'5' -> withoutCode
                 else -> "0$withoutCode"
             }
+        }
+
+        // Canonicalise short 9000 numbers that arrive as 09000xxxx.
+        val short9000 = SHORT_9000_WITH_ZERO_REGEX.matchEntire(normalized)
+        if (short9000 != null) {
+            normalized = short9000.groupValues[1]
         }
 
         return normalized
@@ -190,6 +203,7 @@ class SenderIdentificationEngine @Inject constructor() {
                 normalized.startsWith("2000") -> com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_2000
                 normalized.startsWith("3000") -> com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_3000
                 normalized.startsWith("5000") -> com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_5000
+                normalized.startsWith("9000") -> com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_9000
                 else -> com.smsintelligence.core.database.entity.SenderFormat.NUMERIC_OTHER
             }
         }
@@ -214,12 +228,17 @@ class SenderIdentificationEngine @Inject constructor() {
                 ORG_2000_REGEX.matches(normalized) ||
                 ORG_3000_REGEX.matches(normalized) ||
                 ORG_5000_REGEX.matches(normalized) ||
+                ORG_9000_REGEX.matches(normalized) ||
                 ORG_OTHER_NUMERIC.matches(normalized) ||
                 // Fallback: handle leading 0 that may appear from old normalization or unusual formats
                 // Example: "010001234567" → treat as "10001234567"
                 (normalized.startsWith("0") && normalized.length >= 12 &&
-                 normalized[1] in '1'..'5' &&
-                 ORG_1000_REGEX.matches(normalized.substring(1)))
+                 normalized[1] in '1'..'9' &&
+                 (ORG_1000_REGEX.matches(normalized.substring(1)) ||
+                  ORG_2000_REGEX.matches(normalized.substring(1)) ||
+                  ORG_3000_REGEX.matches(normalized.substring(1)) ||
+                  ORG_5000_REGEX.matches(normalized.substring(1)) ||
+                  ORG_9000_REGEX.matches(normalized.substring(1))))
     }
 
     fun isShortCode(normalized: String): Boolean {

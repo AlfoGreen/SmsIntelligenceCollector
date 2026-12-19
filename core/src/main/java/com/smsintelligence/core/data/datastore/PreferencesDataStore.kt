@@ -50,6 +50,10 @@ class PreferencesDataStore @Inject constructor(
         it[KEY_CONSENT_GRANTED] ?: false
     }
 
+    suspend fun isConsentGranted(): Boolean {
+        return context.dataStore.data.first()[KEY_CONSENT_GRANTED] ?: false
+    }
+
     suspend fun setConsentGranted(granted: Boolean) {
         context.dataStore.edit { it[KEY_CONSENT_GRANTED] = granted }
     }

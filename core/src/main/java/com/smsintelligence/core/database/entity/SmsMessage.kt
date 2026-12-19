@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.smsintelligence.core.domain.model.EngagementType
 
 /**
  * Entity representing a collected SMS message.
@@ -73,6 +74,9 @@ data class SmsMessage(
 
     @ColumnInfo(name = "contains_phone")
     val containsPhone: Boolean = false,
+
+    @ColumnInfo(name = "engagement_type", defaultValue = "'UNKNOWN'")
+    val engagementType: String = EngagementType.UNKNOWN,
 
     @ColumnInfo(name = "collection_source")
     val collectionSource: String = "AUTO",

@@ -16,6 +16,9 @@ interface ExtractedUrlDao {
     @Query("SELECT * FROM extracted_urls WHERE message_id = :messageId")
     suspend fun getUrlsByMessageId(messageId: Long): List<ExtractedUrl>
 
+    @Query("SELECT * FROM extracted_urls ORDER BY message_id, id")
+    suspend fun getAllUrlsOnce(): List<ExtractedUrl>
+
     @Query("SELECT eu.* FROM extracted_urls eu INNER JOIN sms_messages m ON eu.message_id = m.id WHERE m.sender_id = :senderId")
     suspend fun getUrlsBySenderId(senderId: Long): List<ExtractedUrl>
 

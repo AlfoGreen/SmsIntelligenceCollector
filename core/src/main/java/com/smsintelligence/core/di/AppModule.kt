@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.smsintelligence.core.database.SmsDatabase
 import com.smsintelligence.core.database.dao.*
+import com.smsintelligence.core.database.migration.DatabaseMigrations
 import com.smsintelligence.core.data.datastore.PreferencesDataStore
 import com.smsintelligence.core.data.repository.MessageRepository
 import com.smsintelligence.core.engine.classifier.MessageClassificationEngine
@@ -37,7 +38,7 @@ object AppModule {
             SmsDatabase::class.java,
             SmsDatabase.DATABASE_NAME
         )
-            .fallbackToDestructiveMigration()
+            .addMigrations(*DatabaseMigrations.getAllMigrations())
             .build()
     }
 

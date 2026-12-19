@@ -156,7 +156,7 @@ class MessageClassificationEngineTest {
     fun `shopping - order confirmation`() {
         val msg = "دیجی‌کالا: سفارش شما به شماره DK-12345 ثبت شد و در حال آماده‌سازی است."
         val result = engine.classify(msg)
-        assertEquals("خرید و فروشگاهی", result.mainCategory)
+        assertEquals("خرید کالا", result.mainCategory)
     }
 
     // ---- Insurance ----
@@ -183,6 +183,62 @@ class MessageClassificationEngineTest {
         val msg = "سلام، خوبی؟"
         val result = engine.classify(msg)
         assertEquals("نامشخص", result.mainCategory)
+    }
+
+    // ---- New categories ----
+
+    @Test
+    fun `culture - book event`() {
+        val result = engine.classify("نمایشگاه کتاب تهران امروز در مصلی آغاز شد. وزارت فرهنگ و ارشاد")
+        assertEquals("فرهنگی", result.mainCategory)
+    }
+
+    @Test
+    fun `art - concert`() {
+        val result = engine.classify("کنسرت موسیقی ارکستر ملی در تالار وحدت برگزار می‌شود")
+        assertEquals("هنری", result.mainCategory)
+    }
+
+    @Test
+    fun `digital - messaging app`() {
+        val result = engine.classify("نسخه جدید اپلیکیشن پیام‌رسان منتشر شد؛ برای به‌روزرسانی به سایت مراجعه کنید")
+        assertEquals("ارتباطات دیجیتال", result.mainCategory)
+    }
+
+    @Test
+    fun `real estate - apartment`() {
+        val result = engine.classify("فروش آپارتمان ۸۰ متری در منطقه ۵ با سند مالکیت")
+        assertEquals("مسکن و املاک", result.mainCategory)
+    }
+
+    @Test
+    fun `automotive - service`() {
+        val result = engine.classify("معاینه فنی خودرو خود را قبل از سفر انجام دهید؛ نمایندگی فروش")
+        assertEquals("خودرو", result.mainCategory)
+    }
+
+    @Test
+    fun `jobs - hiring`() {
+        val result = engine.classify("شرکت ایرانسل دعوت به همکاری دارد؛ آگهی استخدام و شرایط حقوق و مزایا در سایت")
+        assertEquals("استخدام و کاریابی", result.mainCategory)
+    }
+
+    @Test
+    fun `sports - football`() {
+        val result = engine.classify("تیم ملی فوتبال ایران در مسابقات مقدماتی جام جهانی بازی خواهد کرد")
+        assertEquals("ورزش", result.mainCategory)
+    }
+
+    @Test
+    fun `food - restaurant order`() {
+        val result = engine.classify("سفارش غذا از رستوران؛ منو و پیک غذا")
+        assertEquals("غذا و رستوران", result.mainCategory)
+    }
+
+    @Test
+    fun `finance - stock market`() {
+        val result = engine.classify("بورس تهران: شاخص کل صعودی شد؛ سرمایه‌گذاری در صندوق‌های سهامی")
+        assertEquals("مالی و سرمایه‌گذاری", result.mainCategory)
     }
 
     // ---- Confidence ----

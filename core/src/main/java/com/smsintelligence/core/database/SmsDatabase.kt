@@ -14,7 +14,7 @@ import com.smsintelligence.core.database.entity.*
         MessageCategory::class,
         CollectionStatistics::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class SmsDatabase : RoomDatabase() {

@@ -2,6 +2,7 @@ package com.smsintelligence.core.data.repository
 
 import com.smsintelligence.core.database.dao.*
 import com.smsintelligence.core.database.entity.*
+import com.smsintelligence.core.domain.model.EngagementType
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,14 +33,25 @@ class MessageRepository @Inject constructor(
         subCategory: String,
         classificationConfidence: Float,
         classificationMethod: String,
+        engagementType: String = EngagementType.UNKNOWN,
         containsUrl: Boolean,
         containsOtp: Boolean,
         containsPhone: Boolean,
         urls: List<Triple<String, String, Pair<Boolean, Boolean>>>
     ) {
-        // 1. Get or create sender
-        var sender = smsSenderDao.getByNormalizedAddress(senderAddressNormalized)
         val now = System.currentTimeMillis()
+
+        // 1. Find the sender first so duplicates can be detected before any
+        // counter is changed.
+        var sender = smsSenderDao.getByNormalizedAddress(senderAddressNormalized)
+
+        if (sender != null) {
+            val duplicate = smsMessageDao.findDuplicate(sender.id, receivedAt, messageBodyHash)
+            if (duplicate != null) {
+                recordDuplicate(receivedAt)
+                return
+            }
+        }
 
         if (sender == null) {
             sender = SmsSender(
@@ -51,39 +63,24 @@ class MessageRepository @Inject constructor(
                 confidenceScore = senderConfidence,
                 firstSeenAt = receivedAt,
                 lastSeenAt = receivedAt,
-                totalMessageCount = 1,
-                uniqueMessageCount = 1,
+                totalMessageCount = 0,
+                uniqueMessageCount = 0,
                 verificationStatus = if (senderType == SenderType.UNKNOWN)
                     VerificationStatus.UNVERIFIED else VerificationStatus.UNVERIFIED
             )
-            val senderId = smsSenderDao.insert(sender)
-            sender = sender.copy(id = if (senderId > 0) senderId else {
-                smsSenderDao.getByNormalizedAddress(senderAddressNormalized)?.id ?: 0
-            })
-        } else {
-            // Update sender stats
-            smsSenderDao.update(
-                sender.copy(
-                    lastSeenAt = receivedAt,
-                    totalMessageCount = sender.totalMessageCount + 1,
-                    uniqueMessageCount = if (sender.uniqueMessageCount == 0) 1
-                    else sender.uniqueMessageCount + 1,
-                    updatedAt = now
-                )
-            )
+            val insertedSenderId = smsSenderDao.insert(sender)
+            sender = if (insertedSenderId > 0) {
+                sender.copy(id = insertedSenderId)
+            } else {
+                smsSenderDao.getByNormalizedAddress(senderAddressNormalized)
+            }
         }
 
-        val senderId = sender.id
+        val senderId = sender?.id ?: return
         if (senderId <= 0) return
 
-        // 2. Check for duplicates
-        val duplicate = smsMessageDao.findDuplicate(senderId, receivedAt, messageBodyHash)
-        if (duplicate != null) {
-            recordDuplicate()
-            return
-        }
-
-        // 3. Insert message
+        // 2. Insert the message. The unique index is the last defence against
+        // concurrent duplicates.
         val message = SmsMessage(
             senderId = senderId,
             senderAddressOriginal = senderAddressOriginal,
@@ -96,12 +93,22 @@ class MessageRepository @Inject constructor(
             subCategory = subCategory,
             classificationConfidence = classificationConfidence,
             classificationMethod = classificationMethod,
+            engagementType = engagementType,
             containsUrl = containsUrl,
             containsOtp = containsOtp,
             containsPhone = containsPhone,
             collectionSource = "AUTO"
         )
         val messageId = smsMessageDao.insert(message)
+        if (messageId <= 0) {
+            recordDuplicate(receivedAt)
+            return
+        }
+
+        // 3. Recompute the sender counters from the authoritative message rows.
+        // Previously they were incremented before the duplicate check, which
+        // inflated counts every time the history import was run again.
+        smsSenderDao.refreshMessageStatistics(senderId, now)
 
         // 4. Insert URLs
         if (containsUrl && messageId > 0) {
@@ -126,15 +133,15 @@ class MessageRepository @Inject constructor(
     /**
      * Record that a personal message was excluded.
      */
-    suspend fun recordPersonalExclusion() {
-        updateDailyStatistics(System.currentTimeMillis(), personalIncrement = 1)
+    suspend fun recordPersonalExclusion(timestamp: Long = System.currentTimeMillis()) {
+        updateDailyStatistics(timestamp, personalIncrement = 1)
     }
 
     /**
      * Record a duplicate message was detected and skipped.
      */
-    private suspend fun recordDuplicate() {
-        updateDailyStatistics(System.currentTimeMillis(), duplicateIncrement = 1)
+    private suspend fun recordDuplicate(timestamp: Long = System.currentTimeMillis()) {
+        updateDailyStatistics(timestamp, duplicateIncrement = 1)
     }
 
     /**

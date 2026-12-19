@@ -90,12 +90,26 @@ object PersianUtils {
             "NUMERIC_2000" -> "سازمانی ۲۰۰۰"
             "NUMERIC_3000" -> "سازمانی ۳۰۰۰"
             "NUMERIC_5000" -> "سازمانی ۵۰۰۰"
+            "NUMERIC_9000" -> "سازمانی ۹۰۰۰"
             "NUMERIC_OTHER" -> "عددی سایر"
             "SHORT_CODE" -> "کد کوتاه"
             "ALPHANUMERIC" -> "حرفی-عددی"
             "FIXED_LINE" -> "خط ثابت"
             "UNKNOWN" -> "نامشخص"
             else -> format
+        }
+    }
+
+    /**
+     * Human readable label for the action/advertising dimension.
+     */
+    fun getEngagementTypePersianName(type: String): String {
+        return when (type) {
+            "ACTION_BASED" -> "کاربرمحور"
+            "ADVERTISING" -> "تبلیغاتی"
+            "INFORMATIONAL" -> "اطلاع‌رسانی"
+            "MIXED" -> "ترکیبی"
+            else -> "نامشخص"
         }
     }
 
